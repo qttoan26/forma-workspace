@@ -20,6 +20,13 @@ the form values available for retry. An unreadable catalog is reported as a
 failure and disables creation, without replacing or deleting stored records.
 The sample remains available while custom discovery is unavailable.
 
+Work → Projects supports updating a saved project's name and description. The
+sample is not editable. The project ID and key stay fixed to preserve task IDs,
+existing links, and stored module records. Editing compares the form's original
+metadata with the latest record in the same IndexedDB write transaction. A
+stale editor cannot overwrite another tab's changes and keeps its unsaved input.
+Successful updates use the existing cross-tab catalog notification.
+
 ## Navigation and data ownership
 
 Project routes resolve saved metadata for the current account before loading

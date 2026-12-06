@@ -159,9 +159,45 @@ try {
     await page
       .getByRole('region', { name: 'Run history implementation status' })
       .waitFor()
+    const projects = home + 'modules/work/projects'
+    assert.equal((await page.goto(projects)).status(), 404)
+    await page.getByRole('button', { name: 'New project', exact: true }).click()
+    const create = page.getByRole('dialog', { name: 'Create project' })
+    await create
+      .getByRole('textbox', { name: 'Project name' })
+      .fill('Local Pages project')
+    await create.getByRole('textbox', { name: 'Project key' }).fill('PAGES')
+    await create.getByRole('button', { name: 'Create project' }).click()
+    const original = page.getByRole('article', {
+      name: 'Local Pages project',
+      exact: true,
+    })
+    const projectLink = await original
+      .getByRole('link', { name: 'Open project' })
+      .getAttribute('href')
+    assert.ok(projectLink)
+    await original.getByRole('button', { name: 'Edit project' }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit project' })
+    await edit
+      .getByRole('textbox', { name: 'Project name' })
+      .fill('Renamed Pages project')
+    await edit.getByRole('button', { name: 'Save changes' }).click()
+    await edit.waitFor({ state: 'hidden' })
+    assert.equal((await page.reload()).status(), 404)
+    const renamed = page.getByRole('article', {
+      name: 'Renamed Pages project',
+      exact: true,
+    })
+    assert.equal(
+      await renamed
+        .getByRole('link', { name: 'Open project' })
+        .getAttribute('href'),
+      projectLink,
+    )
+
     assert.deepEqual(failures, [])
     console.log(
-      'Pages static fallback passed on mobile: dashboard, task deep link and reload, project not found, Vendors, Admin access, and Automation draft preview.',
+      'Pages static fallback passed on mobile: dashboard, task deep link and reload, project not found, Vendors, Admin access, Automation draft preview, and local project editing.',
     )
   } finally {
     await browser.close()

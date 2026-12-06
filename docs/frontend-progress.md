@@ -45,6 +45,10 @@ Documents and Production now share Work's URL-backed project selection and
 account-scoped catalog lookup. Module navigation keeps the selected project;
 project/account changes discard editors and drafts. Production reloads source
 tasks and documents under that same scope before mutations.
+Work → Projects also supports browser-local name and description changes without
+changing task IDs, route links, or stored module data. The form rejects stale
+updates from a second tab rather than overwriting a newer edit.
+
 Server project discovery, project membership and cross-device catalog sync need
 an authoritative API.
 

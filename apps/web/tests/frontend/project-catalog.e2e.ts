@@ -608,3 +608,89 @@ test('keeps Work, Documents and Production linked to the selected account projec
     ).toHaveCount(0)
   }
 })
+
+test('edits project metadata in IndexedDB without changing task links and rejects stale tabs', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/modules/work/projects')
+  await expect(
+    page
+      .getByRole('article', { name: 'Avengers Initiative', exact: true })
+      .getByRole('button', { name: 'Edit project' }),
+  ).toHaveCount(0)
+  const original = await createProject(page, 'Release planning', 'REL')
+  const href = await original
+    .getByRole('link', { name: 'Open project' })
+    .getAttribute('href')
+  expect(href).toBeTruthy()
+  await original.getByRole('link', { name: 'Open project' }).click()
+  await page.getByRole('button', { name: 'New task', exact: true }).click()
+  const taskForm = page.getByRole('dialog', {
+    name: 'Create task',
+    exact: true,
+  })
+  await taskForm
+    .getByRole('textbox', { name: 'Title', exact: true })
+    .fill('Review launch scope')
+  await taskForm
+    .getByRole('button', { name: 'Create task', exact: true })
+    .click()
+  await expect(taskForm).toBeHidden()
+  await page.goto('/modules/work/projects')
+
+  const other = await context.newPage()
+  await other.goto('/modules/work/projects')
+  const staleRow = other.getByRole('article', {
+    name: 'Release planning',
+    exact: true,
+  })
+  await staleRow.getByRole('button', { name: 'Edit project' }).click()
+  const stale = other.getByRole('dialog', { name: 'Edit project', exact: true })
+  await stale
+    .getByRole('textbox', { name: 'Project name' })
+    .fill('Stale rename')
+
+  await original.getByRole('button', { name: 'Edit project' }).click()
+  const form = page.getByRole('dialog', { name: 'Edit project', exact: true })
+  await expect(
+    form.getByRole('textbox', { name: 'Project name' }),
+  ).toBeFocused()
+  await expect(
+    form.getByRole('textbox', { name: 'Project key' }),
+  ).toHaveAttribute('readonly', '')
+  await form
+    .getByRole('textbox', { name: 'Project name' })
+    .fill('Launch planning')
+  await form
+    .getByRole('textbox', { name: 'Description' })
+    .fill('Updated launch scope')
+  await form.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(form).toBeHidden()
+
+  await stale.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(stale.getByRole('alert')).toContainText(
+    'changed in another view',
+  )
+  await expect(
+    stale.getByRole('textbox', { name: 'Project name' }),
+  ).toHaveValue('Stale rename')
+  await stale.getByRole('button', { name: 'Cancel' }).click()
+  await expect(
+    other.getByRole('article', { name: 'Launch planning', exact: true }),
+  ).toBeVisible()
+
+  await page.reload()
+  const updated = page.getByRole('article', {
+    name: 'Launch planning',
+    exact: true,
+  })
+  await expect(updated).toContainText('Updated launch scope')
+  await expect(
+    updated.getByRole('link', { name: 'Open project' }),
+  ).toHaveAttribute('href', href!)
+  await page.goto(href! + '?view=table&task=REL-01')
+  await expect(
+    page.getByRole('dialog', { name: 'Task details', exact: true }),
+  ).toContainText('Review launch scope')
+})

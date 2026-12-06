@@ -45,16 +45,9 @@ export async function readLocalProjects(
       let projects: Project[] = []
       request.onsuccess = () => {
         try {
-          projects = request.result.map((value) => {
-            const record = recordSchema.parse(value)
-            if (
-              record.scope !== key ||
-              record.project.workspaceId !== scope.workspaceId ||
-              record.recordId !== JSON.stringify([key, record.project.id])
-            )
-              throw new Error('Project catalog contains an invalid scope.')
-            return record.project
-          })
+          projects = request.result.map(
+            (value) => parseScopedRecord(value, scope, key).project,
+          )
         } catch (error) {
           reject(
             error instanceof Error
@@ -113,11 +106,94 @@ export async function createLocalProject(
   } finally {
     database.close()
   }
+  publishCatalogChange(key)
+  return project
+}
+
+export async function updateLocalProject(
+  scope: ProjectCatalogScope,
+  expected: Project,
+  metadata: Pick<ProjectCreateValues, 'name' | 'description'>,
+): Promise<void> {
+  const key = scopeId(scope)
+  const parsed = projectCreateSchema
+    .pick({ name: true, description: true })
+    .parse(metadata)
+  if (expected.workspaceId !== scope.workspaceId)
+    throw new Error('Project does not match the current workspace.')
+  const recordId = JSON.stringify([key, expected.id])
+  const database = await openDatabase()
+  try {
+    const transaction = database.transaction(storeName, 'readwrite')
+    const store = transaction.objectStore(storeName)
+    const request: IDBRequest<unknown> = store.get(recordId)
+    await new Promise<void>((resolve, reject) => {
+      let failure: Error | undefined
+      request.onsuccess = () => {
+        try {
+          const record = request.result
+            ? parseScopedRecord(request.result, scope, key)
+            : null
+          if (
+            !record ||
+            record.recordId !== recordId ||
+            record.project.key !== expected.key ||
+            record.project.name !== expected.name ||
+            record.project.description !== expected.description
+          ) {
+            throw new Error(
+              'This project changed in another view. Close the editor and reopen the latest project.',
+            )
+          }
+          store.put({
+            ...record,
+            project: { ...record.project, ...parsed },
+          })
+        } catch (error) {
+          failure =
+            error instanceof Error
+              ? error
+              : new Error('Project could not be saved.')
+          transaction.abort()
+        }
+      }
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Project could not be saved.'))
+      transaction.onabort = () =>
+        reject(
+          failure ??
+            transaction.error ??
+            new Error('Project save was interrupted.'),
+        )
+    })
+  } finally {
+    database.close()
+  }
+  publishCatalogChange(key)
+}
+
+function parseScopedRecord(
+  value: unknown,
+  scope: ProjectCatalogScope,
+  key: string,
+) {
+  const record = recordSchema.parse(value)
+  if (
+    record.scope !== key ||
+    record.project.workspaceId !== scope.workspaceId ||
+    record.recordId !== JSON.stringify([key, record.project.id])
+  ) {
+    throw new Error('Project catalog contains an invalid scope.')
+  }
+  return record
+}
+
+function publishCatalogChange(key: string) {
   window.dispatchEvent(new CustomEvent(changeEvent, { detail: key }))
   const channel = openChannel()
   channel?.postMessage(key)
   channel?.close()
-  return project
 }
 
 export function subscribeProjectCatalog(

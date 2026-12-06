@@ -24,7 +24,10 @@ export function WorkProjects({
   onQueryChange: (query: string) => void
 }) {
   const catalog = useProjectCatalog(accountId)
-  const [creating, setCreating] = useState(false)
+  const [editor, setEditor] = useState<{
+    accountId: string
+    project?: Project
+  } | null>(null)
   const [notice, setNotice] = useState('')
   const normalized = query.trim().toLocaleLowerCase()
   const visible = catalog.projects.filter((candidate) =>
@@ -52,8 +55,9 @@ export function WorkProjects({
           className="module-primary-action"
           disabled={catalog.loading || catalog.error || !catalog.scope}
           onClick={() => {
+            if (!catalog.scope) return
             setNotice('')
-            setCreating(true)
+            setEditor({ accountId: catalog.scope.accountId })
           }}
         >
           New project
@@ -101,6 +105,18 @@ export function WorkProjects({
               key={candidate.id}
               project={candidate}
               accountId={catalog.scope?.accountId}
+              onEdit={
+                candidate.id !== project.id && catalog.scope && !catalog.error
+                  ? () => {
+                      if (!catalog.scope) return
+                      setNotice('')
+                      setEditor({
+                        accountId: catalog.scope.accountId,
+                        project: candidate,
+                      })
+                    }
+                  : undefined
+              }
             />
           ))}
         </ScrollRegion>
@@ -110,15 +126,20 @@ export function WorkProjects({
           <p>Try another name or key, or clear your search.</p>
         </div>
       )}
-      {creating && catalog.scope ? (
+      {editor && catalog.scope?.accountId === editor.accountId ? (
         <ProjectCreateForm
-          key={catalog.scope.accountId}
+          key={editor.project?.id ?? 'create'}
           scope={catalog.scope}
           reservedKeys={[project.key]}
-          onDismiss={() => setCreating(false)}
+          editing={editor.project}
+          onDismiss={() => setEditor(null)}
           onSaved={() => {
-            setCreating(false)
-            setNotice('Project created. Open it from the project list.')
+            setEditor(null)
+            setNotice(
+              editor.project
+                ? 'Project updated.'
+                : 'Project created. Open it from the project list.',
+            )
             onQueryChange('')
             catalog.retry()
           }}
@@ -131,9 +152,11 @@ export function WorkProjects({
 function ProjectRow({
   project,
   accountId,
+  onEdit,
 }: {
   project: Project
   accountId?: string | undefined
+  onEdit?: (() => void) | undefined
 }) {
   const { data, error, retry } = useWorkData(project.id, accountId)
   const tasks = data?.initialTasks ?? []
@@ -191,9 +214,16 @@ function ProjectRow({
           ))}
         </nav>
       </div>
-      <a className="module-primary-action" href={href}>
-        Open project
-      </a>
+      <div className="project-row-actions">
+        <a className="module-primary-action" href={href}>
+          Open project
+        </a>
+        {onEdit ? (
+          <button className="button-secondary" type="button" onClick={onEdit}>
+            Edit project
+          </button>
+        ) : null}
+      </div>
     </article>
   )
 }
