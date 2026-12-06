@@ -171,9 +171,9 @@ test('creates, edits, queues, filters and removes packages without deleting Work
   await editor
     .getByRole('button', { name: 'Confirm remove package', exact: true })
     .click()
-  await expect(table.getByText('No work packages yet')).toBeVisible()
+  await expect(page.getByText('No work packages yet')).toBeVisible()
   await expect(
-    table.getByRole('link', { name: 'Go to job intake' }),
+    page.getByRole('link', { name: 'Go to job intake' }),
   ).toHaveAttribute('href', '/modules/production/intake')
   await page.goto('/modules/documents/library')
   await expect(
