@@ -1,6 +1,6 @@
 import { ProjectPicker } from './project-picker'
 import { projectContextHref } from '@/shared/workspace/project-context-href'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { DocumentReference } from '@/entities/document/model/document-reference'
 import { getDocumentReferenceUrl } from '@/entities/document/lib/document-location'
 import { useDocumentReferences } from '@/entities/document/lib/use-document-references'
@@ -72,6 +72,8 @@ export function DocumentsWorkspaceContent({
     data.project.id,
   )
   const isIntake = sectionId === 'intake'
+  const searchInput = useRef<HTMLInputElement>(null)
+  const emptyTitleId = useId()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState('all')
   const [source, setSource] = useState('all')
@@ -103,6 +105,19 @@ export function DocumentsWorkspaceContent({
           .includes(search),
     )
   }, [references, query, scope, source, taskNames])
+  const hasReferences = references.length > 0
+  const hasFilters = query !== '' || scope !== 'all' || source !== 'all'
+  function resetFilters() {
+    setQuery('')
+    setScope('all')
+    setSource('all')
+    searchInput.current?.focus()
+  }
+  const registerLink = (
+    <a className="button-primary document-register-link" href={intakeHref}>
+      + Register reference
+    </a>
+  )
   function saved(notice: string) {
     setMessage(notice)
     setEditor(null)
@@ -205,65 +220,76 @@ export function DocumentsWorkspaceContent({
               <p className="eyebrow">Document library</p>
               <h2>Your project documents</h2>
             </div>
-            <a
-              className="button-primary document-register-link"
-              href={intakeHref}
-            >
-              + Register reference
-            </a>
+            {hasReferences || error ? registerLink : null}
           </div>
-          <div className="document-toolbar">
-            <label>
-              Search references
-              <input
-                type="search"
-                value={query}
-                placeholder="Document, location, or task…"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <label>
-              Link scope
-              <select
-                value={scope}
-                onChange={(event) => setScope(event.target.value)}
-              >
-                <option value="all">All references</option>
-                <option value="linked">Linked to tasks</option>
-                <option value="project">Project-level</option>
-                <option value="unavailable">Unavailable task links</option>
-              </select>
-            </label>
-            <label>
-              Source type
-              <select
-                value={source}
-                onChange={(event) => setSource(event.target.value)}
-              >
-                <option value="all">All sources</option>
-                <option value="web">Web links</option>
-                <option value="id">IDs / paths</option>
-              </select>
-            </label>
-            <Button
-              disabled={!query && scope === 'all' && source === 'all'}
-              onClick={() => {
-                setQuery('')
-                setScope('all')
-                setSource('all')
-              }}
-            >
-              Clear filters
-            </Button>
-          </div>
-          {!error ? (
+          {!error && hasReferences ? (
+            <div className="document-toolbar">
+              <label>
+                Search references
+                <input
+                  ref={searchInput}
+                  type="search"
+                  value={query}
+                  placeholder="Document, location, or task…"
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <label>
+                Link scope
+                <select
+                  value={scope}
+                  onChange={(event) => setScope(event.target.value)}
+                >
+                  <option value="all">All references</option>
+                  <option value="linked">Linked to tasks</option>
+                  <option value="project">Project-level</option>
+                  <option value="unavailable">Unavailable task links</option>
+                </select>
+              </label>
+              <label>
+                Source type
+                <select
+                  value={source}
+                  onChange={(event) => setSource(event.target.value)}
+                >
+                  <option value="all">All sources</option>
+                  <option value="web">Web links</option>
+                  <option value="id">IDs / paths</option>
+                </select>
+              </label>
+              <Button disabled={!hasFilters} onClick={resetFilters}>
+                Clear filters
+              </Button>
+            </div>
+          ) : null}
+          {!error && hasReferences ? (
             <DocumentLibraryTable
               references={filtered}
               tasks={data.initialTasks}
               projectHref={`${appBaseUrl}workspaces/${encodeURIComponent(data.workspace.slug)}/projects/${encodeURIComponent(data.project.id)}`}
-              disabled={error}
               onEdit={editReference}
             />
+          ) : null}
+          {!error && filtered.length === 0 ? (
+            <section
+              className="document-library-empty"
+              aria-labelledby={emptyTitleId}
+            >
+              <FileStackIcon />
+              <h3 id={emptyTitleId}>
+                {hasReferences ? 'No matching references' : 'No references yet'}
+              </h3>
+              <p>
+                {hasReferences
+                  ? 'Try a different search or reset the filters to see all references.'
+                  : 'Register a link, ID or path to make a source available in this project.'}
+              </p>
+              {hasReferences ? (
+                <Button onClick={resetFilters}>Reset filters</Button>
+              ) : (
+                registerLink
+              )}
+            </section>
           ) : null}
           {editor ? (
             <DocumentEditorModal onClose={() => setEditor(null)}>

@@ -1,6 +1,6 @@
 import { ProjectPicker } from './project-picker'
 import { projectContextHref } from '@/shared/workspace/project-context-href'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useWorkData } from './use-work-data'
 import { projectBoardRepository } from '@/pages/project-board/project-board-repository'
 import type { ProjectBoardData } from '@/pages/project-board/project-board-data-parser'
@@ -36,6 +36,29 @@ const sectionStatuses: Record<string, readonly ProductionJob['status'][]> = {
   quality: ['quality', 'approved'],
   delivery: deliveryStatuses,
 }
+const emptyStages = {
+  processing: {
+    title: 'No packages in processing',
+    description: 'Queue a draft before starting processing.',
+    action: 'Open production queue',
+    target: 'queue',
+  },
+  quality: {
+    title: 'No packages in quality control',
+    description:
+      'Submit a package from processing when it is ready for review.',
+    action: 'Open processing',
+    target: 'processing',
+  },
+  delivery: {
+    title: 'No packages in delivery',
+    description:
+      'Approve a package in quality control before preparing handoff.',
+    action: 'Open quality control',
+    target: 'quality',
+  },
+} as const
+
 const stageLinks = {
   processing: 'Processing',
   quality: 'Quality control',
@@ -131,6 +154,7 @@ export function ProductionWorkspaceContent({
   const [releaseConfirmed, setReleaseConfirmed] = useState(false)
   const [recipient, setRecipient] = useState('')
   const [query, setQuery] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState('all')
   const [owner, setOwner] = useState('all')
   const [type, setType] = useState('all')
@@ -190,6 +214,70 @@ export function ProductionWorkspaceContent({
     if (!busy) setEditor(null)
   }
   const visibleStatuses = sectionStatuses[sectionId ?? ''] ?? productionStatuses
+  const stageJobs = useMemo(
+    () => jobs.filter((job) => visibleStatuses.includes(job.status)),
+    [jobs, visibleStatuses],
+  )
+  const filtersActive =
+    query !== '' ||
+    status !== 'all' ||
+    owner !== 'all' ||
+    type !== 'all' ||
+    priority !== 'all'
+  function clearFilters() {
+    setQuery('')
+    setStatus('all')
+    setOwner('all')
+    setType('all')
+    setPriority('all')
+    searchInput.current?.focus()
+  }
+  function emptyQueue() {
+    if (stageJobs.length) {
+      return {
+        title: 'No matching work packages',
+        description: 'Clear the package filters to see work in this view.',
+        action: <Button onClick={clearFilters}>Clear package filters</Button>,
+      }
+    }
+    const stage =
+      sectionId === 'processing' ||
+      sectionId === 'quality' ||
+      sectionId === 'delivery'
+        ? emptyStages[sectionId]
+        : undefined
+    if (stage) {
+      return {
+        title: stage.title,
+        description: stage.description,
+        action: (
+          <a
+            href={projectContextHref(
+              `/modules/production/${stage.target}`,
+              data.project.id,
+            )}
+          >
+            {stage.action}
+          </a>
+        ),
+      }
+    }
+    return {
+      title: 'No work packages yet',
+      description: 'Create a draft from existing Work tasks in this project.',
+      action:
+        sectionId !== 'intake' ? (
+          <a
+            href={projectContextHref(
+              '/modules/production/intake',
+              data.project.id,
+            )}
+          >
+            Go to job intake
+          </a>
+        ) : undefined,
+    }
+  }
   const filtered = useMemo(() => {
     const taskTitles = new Map(
       data.initialTasks.map((task) => [task.id, task.title]),
@@ -198,9 +286,8 @@ export function ProductionWorkspaceContent({
       data.members.map((member) => [member.id, member.name]),
     )
     const term = query.trim().toLocaleLowerCase()
-    return jobs.filter(
+    return stageJobs.filter(
       (job) =>
-        visibleStatuses.includes(job.status) &&
         (status === 'all' || job.status === status) &&
         (owner === 'all' ||
           (owner === 'unassigned' ? !job.ownerId : job.ownerId === owner)) &&
@@ -210,7 +297,7 @@ export function ProductionWorkspaceContent({
           .toLocaleLowerCase()
           .includes(term),
     )
-  }, [jobs, data, query, status, owner, type, priority, visibleStatuses])
+  }, [stageJobs, data, query, status, owner, type, priority])
   async function changeJob(
     kind: 'status' | 'remove',
     targetStatus?: ProductionJob['status'],
@@ -406,6 +493,7 @@ export function ProductionWorkspaceContent({
           Search packages
           <input
             type="search"
+            ref={searchInput}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Package, source task, or owner…"
@@ -468,22 +556,7 @@ export function ProductionWorkspaceContent({
             ))}
           </select>
         </label>
-        <Button
-          disabled={
-            !query &&
-            status === 'all' &&
-            owner === 'all' &&
-            type === 'all' &&
-            priority === 'all'
-          }
-          onClick={() => {
-            setQuery('')
-            setStatus('all')
-            setOwner('all')
-            setType('all')
-            setPriority('all')
-          }}
-        >
+        <Button disabled={!filtersActive} onClick={clearFilters}>
           Clear filters
         </Button>
       </div>
@@ -494,11 +567,7 @@ export function ProductionWorkspaceContent({
           members={data.members}
           context={context}
           projectHref={`${appBaseUrl}workspaces/${encodeURIComponent(data.workspace.slug)}/projects/${encodeURIComponent(data.project.id)}`}
-          emptyDescription={
-            sectionId === 'delivery'
-              ? 'QC-approved packages appear here. Clear the filters or review packages in Quality Control.'
-              : undefined
-          }
+          empty={emptyQueue()}
           onEdit={editJob}
         />
       ) : null}

@@ -21,6 +21,12 @@ test('registers, searches, edits and removes a shared task document reference', 
 }) => {
   await page.goto('/modules/documents/library')
   await expect(
+    page.getByRole('heading', { name: 'No references yet', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('searchbox', { name: 'Search references' }),
+  ).toHaveCount(0)
+  await expect(
     page.getByRole('form', { name: 'Register document reference' }),
   ).toHaveCount(0)
   await page
@@ -60,8 +66,13 @@ test('registers, searches, edits and removes a shared task document reference', 
   await page
     .getByRole('combobox', { name: 'Link scope', exact: true })
     .selectOption('project')
-  await expect(table.getByText('No matching references')).toBeVisible()
-  await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
+  const noMatches = page.getByRole('region', { name: 'No matching references' })
+  await expect(noMatches).toBeVisible()
+  await expect(table).toHaveCount(0)
+  await noMatches.getByRole('button', { name: 'Reset filters' }).click()
+  await expect(
+    page.getByRole('searchbox', { name: 'Search references' }),
+  ).toBeFocused()
   await table
     .getByRole('button', { name: 'Source brief.pdf', exact: true })
     .click()
@@ -109,7 +120,9 @@ test('registers, searches, edits and removes a shared task document reference', 
       'Reference removed locally. The source document was not deleted.',
     ),
   ).toBeVisible()
-  await expect(table.getByText('No matching references')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'No references yet' }),
+  ).toBeVisible()
 })
 
 test('merges concurrent registrations and rejects a stale editor across tabs', async ({
@@ -186,7 +199,11 @@ test('blocks editing unreadable data and keeps the original storage', async ({
   await expect(page.getByRole('alert')).toContainText(
     'References could not be loaded',
   )
-  await expect(page.getByText('No matching references')).toHaveCount(0)
+  await expect(
+    page.getByRole('heading', {
+      name: /No (matching references|references yet)/,
+    }),
+  ).toHaveCount(0)
   await page
     .getByRole('link', { name: '+ Register reference', exact: true })
     .click()
@@ -250,7 +267,9 @@ test('finds unavailable task links and reassigns them without changing the sourc
     .getByRole('button', { name: 'Save reference', exact: true })
     .click()
   await expect(unavailable.getByText('0', { exact: true })).toBeVisible()
-  await expect(table.getByText('No matching references')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'No matching references' }),
+  ).toBeVisible()
 
   await page.reload()
   const repaired = table.getByRole('row').filter({ hasText: 'Stale link.pdf' })
@@ -299,6 +318,23 @@ test('contains table scrolling on a 375px phone and treats non-web sources as te
   await expect(
     page.getByRole('link', { name: 'Open source for Source 00.pdf' }),
   ).toHaveCount(0)
+  const rowsPerPage = page.getByRole('combobox', {
+    name: 'Rows per page',
+    exact: true,
+  })
+  await rowsPerPage.selectOption('25')
+  const search = page.getByRole('searchbox', { name: 'Search references' })
+  await search.fill('No document has this name')
+  const noMatches = page.getByRole('region', { name: 'No matching references' })
+  const reset = noMatches.getByRole('button', { name: 'Reset filters' })
+  await expect(reset).toBeVisible()
+  await expect(scroll).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  )
+  await reset.click()
+  await expect(search).toBeFocused()
+  await expect(rowsPerPage).toHaveValue('25')
   await page
     .getByRole('searchbox', { name: 'Search references' })
     .fill('Source 00')
@@ -314,9 +350,7 @@ test('contains table scrolling on a 375px phone and treats non-web sources as te
     page.getByRole('button', { name: 'Source 00.pdf', exact: true }),
   ).toBeFocused()
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
-  await page
-    .getByRole('combobox', { name: 'Rows per page', exact: true })
-    .selectOption('50')
+  await rowsPerPage.selectOption('50')
   await expect(page.getByText('1–50 of 60 references')).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByText('51–60 of 60 references')).toBeVisible()

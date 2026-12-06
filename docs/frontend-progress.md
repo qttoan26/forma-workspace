@@ -75,3 +75,16 @@ Production sharing. Wire internal and partner screens only against verified API
 contracts. Do not silently import demo data or treat local role labels as access
 grants. Existing connected-only features remain explicitly unavailable in demo
 mode.
+
+### Browser-local usability follow-up
+
+- Documents distinguishes a project with no references from a search with no
+  results, with a project-scoped intake link or a filter reset.
+- Production distinguishes an empty stage from filtered-out packages, with
+  a project-scoped link to the relevant step or a filter reset.
+- Inbox tracks pending IndexedDB replies per task when moving between
+  conversations, so reopening a conversation cannot submit the same reply
+  while its first write is still pending.
+
+These refinements use the existing browser stores. They do not add an upload
+service, run workflows automatically, or connect the demo to the API.

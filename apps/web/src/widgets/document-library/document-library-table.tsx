@@ -19,13 +19,11 @@ export function DocumentLibraryTable({
   tasks,
   projectHref,
   onEdit,
-  disabled,
 }: {
   references: DocumentReference[]
   tasks: Task[]
   projectHref: string
   onEdit: (reference: DocumentReference) => void
-  disabled: boolean
 }) {
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'createdAt', desc: true },
@@ -53,7 +51,6 @@ export function DocumentLibraryTable({
               <button
                 type="button"
                 className="document-name"
-                disabled={disabled}
                 onClick={() => onEdit(row.original)}
               >
                 {row.original.name}
@@ -132,7 +129,7 @@ export function DocumentLibraryTable({
         },
       },
     ]
-  }, [tasks, projectHref, onEdit, disabled])
+  }, [tasks, projectHref, onEdit])
   const table = useReactTable({
     data: references,
     columns,
@@ -145,7 +142,7 @@ export function DocumentLibraryTable({
     getPaginationRowModel: getPaginationRowModel(),
   })
   return (
-    <div className="document-table-panel">
+    <div className="document-table-panel" hidden={references.length === 0}>
       <ScrollRegion
         label="Document library table"
         className="document-table-scroll"
@@ -191,31 +188,15 @@ export function DocumentLibraryTable({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <tr key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={columns.length} className="document-table-empty">
-                  <FileStackIcon />
-                  <strong>No matching references</strong>
-                  <span>
-                    Register a document or clear the filters to see your
-                    references.
-                  </span>
-                </td>
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
               </tr>
-            )}
+            ))}
           </tbody>
         </table>
       </ScrollRegion>
