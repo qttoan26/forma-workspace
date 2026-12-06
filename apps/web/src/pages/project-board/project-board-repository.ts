@@ -3,7 +3,7 @@ import { getTaskApiBaseUrl } from '@/entities/task/lib/task-api'
 import { saveProjectTasksToIndexedDb } from '@/entities/task/lib/task-indexed-db'
 import { saveProjectTasks } from '@/entities/task/lib/task-storage'
 import { isDemoMode } from '@/shared/auth/auth-session'
-import { readLocalProjects } from '@/entities/project/lib/project-catalog'
+import { readLocalProject } from '@/entities/project/lib/project-catalog'
 import { currentDemoMember } from '@/shared/demo/demo-members'
 import { upgradeDemoTasks } from './upgrade-demo-tasks'
 
@@ -43,14 +43,14 @@ export const projectBoardRepository: ProjectBoardRepository = {
 
     const accountId =
       input.accountId ?? (isDemoMode() ? currentDemoMember.id : undefined)
-    const selected =
-      projectId === project.id
-        ? project
-        : accountId
-          ? (
-              await readLocalProjects({ accountId, workspaceId: workspace.id })
-            ).find((candidate) => candidate.id === projectId)
-          : undefined
+    const local =
+      projectId !== project.id && accountId
+        ? await readLocalProject(
+            { accountId, workspaceId: workspace.id },
+            projectId,
+          )
+        : undefined
+    const selected = projectId === project.id ? project : local?.project
     if (!selected) throw new ProjectBoardNotFoundError(input)
 
     const saved = await loadConfiguredProjectTasks(
@@ -70,7 +70,7 @@ export const projectBoardRepository: ProjectBoardRepository = {
     return parseProjectBoardData({
       workspace,
       project: selected,
-      members: selected.id === project.id ? members : [],
+      members: selected.id === project.id ? members : (local?.members ?? []),
       initialTasks: tasks,
     })
   },

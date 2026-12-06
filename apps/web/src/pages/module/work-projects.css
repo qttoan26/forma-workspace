@@ -42,6 +42,13 @@
   overflow-wrap: anywhere;
   flex-shrink: 0;
 }
+.project-row-actions {
+  display: grid;
+  gap: 8px;
+}
+.project-row-actions button {
+  min-height: 44px;
+}
 .project-create-modal {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -112,6 +119,12 @@
   .project-create-form input,
   .project-create-form textarea {
     font-size: 16px;
+  }
+  .project-row-actions {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
   }
   .project-create-modal {
     margin: auto 0 0;

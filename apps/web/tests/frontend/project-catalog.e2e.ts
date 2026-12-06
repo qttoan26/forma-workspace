@@ -608,3 +608,227 @@ test('keeps Work, Documents and Production linked to the selected account projec
     ).toHaveCount(0)
   }
 })
+
+test('edits project metadata in IndexedDB without changing task links and rejects stale tabs', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/modules/work/projects')
+  await expect(
+    page
+      .getByRole('article', { name: 'Avengers Initiative', exact: true })
+      .getByRole('button', { name: 'Edit project' }),
+  ).toHaveCount(0)
+  const original = await createProject(page, 'Release planning', 'REL')
+  const href = await original
+    .getByRole('link', { name: 'Open project' })
+    .getAttribute('href')
+  expect(href).toBeTruthy()
+  await original.getByRole('link', { name: 'Open project' }).click()
+  await page.getByRole('button', { name: 'New task', exact: true }).click()
+  const taskForm = page.getByRole('dialog', {
+    name: 'Create task',
+    exact: true,
+  })
+  await taskForm
+    .getByRole('textbox', { name: 'Title', exact: true })
+    .fill('Review launch scope')
+  await taskForm
+    .getByRole('button', { name: 'Create task', exact: true })
+    .click()
+  await expect(taskForm).toBeHidden()
+  await page.goto('/modules/work/projects')
+
+  const other = await context.newPage()
+  await other.goto('/modules/work/projects')
+  const staleRow = other.getByRole('article', {
+    name: 'Release planning',
+    exact: true,
+  })
+  await staleRow.getByRole('button', { name: 'Edit project' }).click()
+  const stale = other.getByRole('dialog', { name: 'Edit project', exact: true })
+  await stale
+    .getByRole('textbox', { name: 'Project name' })
+    .fill('Stale rename')
+
+  await original.getByRole('button', { name: 'Edit project' }).click()
+  const form = page.getByRole('dialog', { name: 'Edit project', exact: true })
+  await expect(
+    form.getByRole('textbox', { name: 'Project name' }),
+  ).toBeFocused()
+  await expect(
+    form.getByRole('textbox', { name: 'Project key' }),
+  ).toHaveAttribute('readonly', '')
+  await form
+    .getByRole('textbox', { name: 'Project name' })
+    .fill('Launch planning')
+  await form
+    .getByRole('textbox', { name: 'Description' })
+    .fill('Updated launch scope')
+  await form.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(form).toBeHidden()
+
+  await stale.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(stale.getByRole('alert')).toContainText(
+    'changed in another view',
+  )
+  await expect(
+    stale.getByRole('textbox', { name: 'Project name' }),
+  ).toHaveValue('Stale rename')
+  await stale.getByRole('button', { name: 'Cancel' }).click()
+  await expect(
+    other.getByRole('article', { name: 'Launch planning', exact: true }),
+  ).toBeVisible()
+
+  await page.reload()
+  const updated = page.getByRole('article', {
+    name: 'Launch planning',
+    exact: true,
+  })
+  await expect(updated).toContainText('Updated launch scope')
+  await expect(
+    updated.getByRole('link', { name: 'Open project' }),
+  ).toHaveAttribute('href', href!)
+  await page.goto(href! + '?view=table&task=REL-01')
+  await expect(
+    page.getByRole('dialog', { name: 'Task details', exact: true }),
+  ).toContainText('Review launch scope')
+})
+
+test('uses a saved local project team to process and hand off a package', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/modules/work/projects')
+  const row = await createProject(page, 'Local handoff', 'HAND')
+  const href = await row
+    .getByRole('link', { name: 'Open project' })
+    .getAttribute('href')
+  if (!href) throw new Error('Expected a project URL')
+  const project = href.split('/').at(-1)
+  const members = '/modules/work/members?project=' + project
+  const production = (section: string) =>
+    '/modules/production/' + section + '?project=' + project
+  const other = await context.newPage()
+  await other.goto(members)
+  await other
+    .getByRole('heading', { name: 'Project members', exact: true })
+    .waitFor()
+  await page.goto(members)
+  await page
+    .getByRole('button', { name: 'Add local member' })
+    .waitFor({ timeout: 6000 })
+  const add = async (name: string, role: string) => {
+    await page.getByRole('textbox', { name: 'Member name' }).fill(name)
+    await page.getByRole('textbox', { name: 'Member role' }).fill(role)
+    await page.getByRole('button', { name: 'Add local member' }).click()
+    await expect(
+      page.getByRole('region', { name: 'Project team' }),
+    ).toContainText(name)
+  }
+  await add('Linh Nguyen', 'Delivery owner')
+  await add('Minh Tran', 'Quality reviewer')
+  await expect(
+    other.getByRole('region', { name: 'Project team' }),
+  ).toContainText('Minh Tran')
+  await page.reload()
+  await expect(
+    page.getByRole('region', { name: 'Project team' }),
+  ).toContainText('Linh Nguyen')
+
+  await page.goto(href)
+  await page.getByRole('button', { name: 'New task', exact: true }).click()
+  const task = page.getByRole('dialog', { name: 'Create task' })
+  await task
+    .getByRole('textbox', { name: 'Title', exact: true })
+    .fill('Verify source')
+  await task
+    .getByRole('combobox', { name: 'Assignee' })
+    .selectOption({ label: 'Linh Nguyen' })
+  await task.getByRole('button', { name: 'Create task', exact: true }).click()
+  await expect(task).toBeHidden()
+  await expect(
+    page.getByRole('heading', { name: 'Verify source', exact: true }),
+  ).toBeVisible()
+
+  await page.goto('/modules/documents/intake?project=' + project)
+  await page
+    .getByLabel('Document name', { exact: true })
+    .fill('Local checklist')
+  await page
+    .getByLabel('Reference location', { exact: true })
+    .fill('CHECKLIST-HAND')
+  await page
+    .getByRole('button', { name: 'Register reference', exact: true })
+    .click()
+  await expect(page.getByText('Reference registered locally.')).toBeVisible()
+
+  await page.goto(production('intake'))
+  await page.getByLabel('Package name', { exact: true }).fill('Local package')
+  await page
+    .getByLabel('Processing requirements', { exact: true })
+    .fill('Verify source before release')
+  await page
+    .getByRole('combobox', { name: 'Owner', exact: true })
+    .selectOption({ label: 'Linh Nguyen' })
+  await page.getByRole('checkbox', { name: /Verify source/ }).check()
+  await page.getByRole('checkbox', { name: /Local checklist/ }).check()
+  await page
+    .getByRole('button', { name: 'Save draft package', exact: true })
+    .click()
+  const table = page.getByRole('table', { name: 'Work packages' })
+  const editor = page.getByRole('dialog', { name: 'Work package editor' })
+  const open = () =>
+    table.getByRole('button', { name: 'Local package', exact: true }).click()
+  const action = async (name: string) => {
+    await editor.getByRole('button', { name, exact: true }).click()
+    await expect(editor).toBeHidden()
+  }
+  const note = editor.getByLabel('Workflow note', { exact: true })
+  await open()
+  await action('Queue package')
+  await page.goto(production('processing'))
+  await open()
+  await action('Start processing')
+  await open()
+  await note.fill('Prepared the output')
+  await action('Submit for quality review')
+  await page.goto(production('quality'))
+  await open()
+  await editor
+    .getByRole('combobox', { name: 'Quality reviewer', exact: true })
+    .selectOption({ label: 'Minh Tran' })
+  await note.fill('Quality review passed')
+  await action('Approve quality')
+  await page.goto(production('delivery'))
+  await open()
+  await note.fill('Ready to release')
+  await editor
+    .getByRole('checkbox', {
+      name: 'I checked the output and handoff instructions.',
+    })
+    .check()
+  await action('Mark ready for handoff')
+  await open()
+  await note.fill('Sent to Internal Operations')
+  await editor
+    .getByLabel('Handoff recipient', { exact: true })
+    .fill('Internal Operations')
+  await action('Record handoff')
+  await page.reload()
+  await open()
+  await expect(
+    editor.getByRole('region', { name: 'Local workflow history' }),
+  ).toContainText('Internal Operations')
+
+  await page.goto('/modules/work/projects')
+  const separate = await createProject(page, 'Separate project', 'SEP')
+  const sepHref = await separate
+    .getByRole('link', { name: 'Open project' })
+    .getAttribute('href')
+  await page.goto('/modules/work/members?project=' + sepHref?.split('/').at(-1))
+  await expect(page.getByText('No local members yet.')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Project team' }),
+  ).not.toContainText('Linh Nguyen')
+})

@@ -20,6 +20,25 @@ the form values available for retry. An unreadable catalog is reported as a
 failure and disables creation, without replacing or deleting stored records.
 The sample remains available while custom discovery is unavailable.
 
+Work → Projects supports updating a saved project's name and description. The
+sample is not editable. The project ID and key stay fixed to preserve task IDs,
+existing links, and stored module records. Editing compares the form's original
+metadata with the latest record in the same IndexedDB write transaction. A
+stale editor cannot overwrite another tab's changes and keeps its unsaved input.
+Successful updates use the existing cross-tab catalog notification.
+
+### Browser-local project team
+
+New projects still start with no members. In Work → Project members, add local
+names and roles to a custom project. The roster is stored in that project's
+account-scoped IndexedDB record; older records without a roster remain valid.
+An atomic append preserves concurrent additions and rejects duplicate names.
+The shared Work/Production repository uses this roster for task assignees,
+package owners and quality reviewers. The sample roster stays unchanged.
+These labels do not invite users, connect an account to a member, or grant
+permissions. Editing, removal and authoritative membership are separate
+increments; assigned records are not deleted or rewritten by this feature.
+
 ## Navigation and data ownership
 
 Project routes resolve saved metadata for the current account before loading

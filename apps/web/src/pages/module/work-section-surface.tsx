@@ -14,6 +14,9 @@ import { useWorkData } from '@/pages/module/use-work-data'
 import type { WorkSection } from '@/shared/workspace/work-section-registry'
 import { workSectionPath } from '@/shared/workspace/work-section-registry'
 import { isDemoMode } from '@/shared/auth/auth-session'
+import { currentDemoMember } from '@/shared/demo/demo-members'
+import { project as sampleProject } from '@/pages/project-board/project-board-data'
+import { LocalProjectMemberForm } from './local-project-member-form'
 
 import { projectHref as hrefForProject } from '@/entities/project/lib/project-href'
 import { WorkProjects } from './work-projects'
@@ -301,19 +304,32 @@ function WorkSectionDataSurface({
         </section>
       ) : null}
       {section.id === 'members' ? (
-        <div className="work-team-grid">
-          {data.members.map((member) => (
-            <article className="work-person-card" key={member.id}>
-              <span className="work-person-avatar">{member.initials}</span>
-              <strong>{member.name}</strong>
-              <small>{member.role}</small>
-              <p>
-                {tasks.filter((task) => task.assigneeId === member.id).length}{' '}
-                assigned tasks
-              </p>
-            </article>
-          ))}
-        </div>
+        <section className="work-panel" aria-label="Project team">
+          {data.project.id !== sampleProject.id &&
+          (accountId || isDemoMode()) ? (
+            <LocalProjectMemberForm
+              scope={{
+                accountId: accountId ?? currentDemoMember.id,
+                workspaceId: data.workspace.id,
+              }}
+              projectId={data.project.id}
+            />
+          ) : null}
+          {data.members.length === 0 ? <p>No local members yet.</p> : null}
+          <div className="work-team-grid">
+            {data.members.map((member) => (
+              <article className="work-person-card" key={member.id}>
+                <span className="work-person-avatar">{member.initials}</span>
+                <strong>{member.name}</strong>
+                <small>{member.role}</small>
+                <p>
+                  {tasks.filter((task) => task.assigneeId === member.id).length}{' '}
+                  assigned tasks
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
       ) : null}
     </section>
   )
