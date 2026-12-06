@@ -36,6 +36,25 @@ const emptyDraft: Draft = {
   requiresApproval: false,
 }
 
+function normalizeDraft(draft: Draft): Draft {
+  return {
+    ...draft,
+    name: draft.name.trim(),
+    condition: draft.condition.trim(),
+    action: draft.action.trim(),
+  }
+}
+
+function sameDraft(first: Draft, second: Draft) {
+  return (
+    first.name === second.name &&
+    first.trigger === second.trigger &&
+    first.condition === second.condition &&
+    first.action === second.action &&
+    first.requiresApproval === second.requiresApproval
+  )
+}
+
 const storageArea = 'session-storage'
 
 function loadDraft(key: string | undefined) {
@@ -63,6 +82,9 @@ export function WorkflowDraft({
   const [preview, setPreview] = useState<Draft | null>(null)
   const [error, setError] = useState('')
   const [storageError, setStorageError] = useState('')
+  const currentDraft = normalizeDraft(draft)
+  const currentPreview =
+    preview && sameDraft(preview, currentDraft) ? preview : null
 
   function updateDraft(change: Partial<Draft>) {
     const next = { ...draft, ...change }
@@ -105,19 +127,12 @@ export function WorkflowDraft({
 
   function previewDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = draft.name.trim()
-    const action = draft.action.trim()
-    if (!name || !action) {
+    if (!currentDraft.name || !currentDraft.action) {
       setError('Enter a workflow name and action.')
       return
     }
 
-    setPreview({
-      ...draft,
-      name,
-      condition: draft.condition.trim(),
-      action,
-    })
+    setPreview(currentDraft)
     setError('')
   }
 
@@ -214,23 +229,25 @@ export function WorkflowDraft({
       >
         <h2 id="draft-preview-title">Draft preview</h2>
         <p role="status">
-          {preview
-            ? `Previewing ${preview.name}`
-            : 'Complete the draft to see the workflow steps here.'}
+          {currentPreview
+            ? `Previewing ${currentPreview.name}`
+            : preview
+              ? 'Draft changed. Select Preview draft to see the updated steps.'
+              : 'Complete the draft to see the workflow steps here.'}
         </p>
-        {preview ? (
+        {currentPreview ? (
           <ol>
             <li>
               <strong>Trigger</strong>
-              <span>{triggers[preview.trigger]}</span>
+              <span>{triggers[currentPreview.trigger]}</span>
             </li>
-            {preview.condition ? (
+            {currentPreview.condition ? (
               <li>
                 <strong>Condition</strong>
-                <span>{preview.condition}</span>
+                <span>{currentPreview.condition}</span>
               </li>
             ) : null}
-            {preview.requiresApproval ? (
+            {currentPreview.requiresApproval ? (
               <li>
                 <strong>Approval</strong>
                 <span>Wait for manual approval.</span>
@@ -238,7 +255,7 @@ export function WorkflowDraft({
             ) : null}
             <li>
               <strong>Action</strong>
-              <span>{preview.action}</span>
+              <span>{currentPreview.action}</span>
             </li>
           </ol>
         ) : null}

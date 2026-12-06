@@ -43,6 +43,11 @@ const VendorsSurface = lazy(() =>
     default: module.VendorsSurface,
   })),
 )
+const AdminProjectTeams = lazy(() =>
+  import('./admin-project-teams').then((module) => ({
+    default: module.AdminProjectTeams,
+  })),
+)
 const AdminDeliveryAccess = lazy(() =>
   import('./admin-delivery-access').then((module) => ({
     default: module.AdminDeliveryAccess,
@@ -173,6 +178,15 @@ export function ModulePage({
         ) : module.id === 'automation' && selected?.id === 'workflows' ? (
           <Suspense fallback={<p role="status">Loading workflow draft…</p>}>
             <WorkflowDraft key={accountId} accountId={accountId} />
+          </Suspense>
+        ) : module.id === 'admin' && selected?.id === 'teams' ? (
+          <Suspense fallback={<p role="status">Loading project teams…</p>}>
+            <AdminProjectTeams
+              key={JSON.stringify([accountId, projectId])}
+              accountId={accountId}
+              projectId={projectId}
+              onProjectChange={onProjectChange}
+            />
           </Suspense>
         ) : selected ? (
           <section

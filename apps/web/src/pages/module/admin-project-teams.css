@@ -1,0 +1,41 @@
+.admin-project-teams label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 27rem;
+  font-weight: 600;
+}
+
+.admin-project-teams :is(select, input) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--forma-color-accent-border);
+  border-radius: 0.75rem;
+  background: var(--forma-color-surface, white);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.admin-project-teams ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-project-teams li {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+  background: var(--forma-color-accent-subtle);
+  border-radius: 0.75rem;
+}
+
+.admin-project-teams a {
+  color: var(--forma-color-accent-text);
+}

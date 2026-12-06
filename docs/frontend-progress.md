@@ -88,3 +88,11 @@ mode.
 
 These refinements use the existing browser stores. They do not add an upload
 service, run workflows automatically, or connect the demo to the API.
+
+### Browser-local administration and workflow drafts
+
+Admin → Teams reads the selected project's browser-local roster and links to
+the same Work project for roster changes. Project roles remain assignment
+labels, not invitations, account membership, or access grants. Automation's
+draft preview hides outdated steps after an edit. The browser-only demo does
+not execute workflows or administer shared organizations.
