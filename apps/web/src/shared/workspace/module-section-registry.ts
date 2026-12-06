@@ -228,9 +228,9 @@ const moduleSections: Record<string, ModuleSection[]> = {
     {
       id: 'teams',
       label: 'Teams',
-      description: 'Organize teams and their responsibilities.',
-      status: 'implementation',
-      scope: ['Team membership', 'Team ownership', 'Responsibilities'],
+      description: 'Find project rosters saved in this browser.',
+      status: 'available',
+      scope: ['Browser-local project rosters', 'Assignment roles'],
     },
     {
       id: 'access',
