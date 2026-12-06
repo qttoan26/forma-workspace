@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   flexRender,
   getCoreRowModel,
@@ -26,7 +26,7 @@ export function ProductionQueueTable({
   members,
   context,
   projectHref,
-  emptyDescription = 'Create a draft from existing tasks or clear the queue filters.',
+  empty,
   onEdit,
 }: {
   jobs: ProductionJob[]
@@ -34,7 +34,7 @@ export function ProductionQueueTable({
   members: Member[]
   context: ProductionSourceContext
   projectHref: string
-  emptyDescription?: string | undefined
+  empty: { title: string; description: string; action?: ReactNode }
   onEdit: (job: ProductionJob) => void
 }) {
   const [sorting, setSorting] = useState<SortingState>([
@@ -162,6 +162,13 @@ export function ProductionQueueTable({
   })
   return (
     <div className="production-table-panel">
+      {jobs.length === 0 ? (
+        <section className="production-empty" aria-label={empty.title}>
+          <h3>{empty.title}</h3>
+          <p>{empty.description}</p>
+          {empty.action}
+        </section>
+      ) : null}
       <ScrollRegion
         label="Production queue table"
         className="production-table-scroll"
@@ -214,27 +221,15 @@ export function ProductionQueueTable({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <tr key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td className="production-empty" colSpan={columns.length}>
-                  <strong>No matching work packages</strong>
-                  <p>{emptyDescription}</p>
-                </td>
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
               </tr>
-            )}
+            ))}
           </tbody>
         </table>
       </ScrollRegion>

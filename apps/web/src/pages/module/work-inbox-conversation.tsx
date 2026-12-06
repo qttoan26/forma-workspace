@@ -2,14 +2,12 @@ import { projectHref as hrefForProject } from '@/entities/project/lib/project-hr
 import { useEffect, useRef, useState } from 'react'
 import type { Task } from '@/entities/task/model/task'
 import { taskStatusLabels } from '@/entities/task/model/task'
-import {
-  createTaskActivityEntry,
-  type TaskActivityEntry,
-} from '@/entities/task/model/task-activity'
-import { appendTaskActivityToIndexedDb } from '@/entities/task/lib/task-indexed-db'
+import type { TaskActivityEntry } from '@/entities/task/model/task-activity'
 import type { ProjectBoardData } from '@/pages/project-board/project-board-data-parser'
 import { ScrollRegion } from '@/shared/ui/scroll-region/scroll-region'
 import { inboxActor, type InboxItem } from './work-inbox-model'
+
+export type ReplySaveState = 'idle' | 'saving' | 'saved' | 'error'
 
 export function InboxConversation({
   task,
@@ -22,7 +20,8 @@ export function InboxConversation({
   onBack,
   draft,
   onDraftChange,
-  onReplySaved,
+  saveState,
+  onReply,
 }: {
   task: Task
   item: InboxItem
@@ -34,14 +33,11 @@ export function InboxConversation({
   onBack: () => void
   draft: string
   onDraftChange: (value: string) => void
-  onReplySaved: (id: string) => void
+  saveState: ReplySaveState
+  onReply: () => void
 }) {
   const projectHref = hrefForProject(data.workspace.slug, data.project.id)
   const heading = useRef<HTMLHeadingElement>(null)
-  const sending = useRef(false)
-  const [saveState, setSaveState] = useState<
-    'idle' | 'saving' | 'saved' | 'error'
-  >('idle')
   const [conversationLimit, setConversationLimit] = useState(30)
   useEffect(() => {
     heading.current?.focus()
@@ -58,33 +54,6 @@ export function InboxConversation({
       (a, b) =>
         a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
     )
-
-  async function reply() {
-    const body = draft.trim()
-    if (!body || body.length > 4000 || sending.current || status !== 'ready')
-      return
-    sending.current = true
-    setSaveState('saving')
-    try {
-      const entry = createTaskActivityEntry({
-        projectId: task.projectId,
-        taskId: task.id,
-        kind: 'comment',
-        body,
-        authorLabel: 'You',
-        ...(userId ? { authorId: userId } : {}),
-      })
-      await appendTaskActivityToIndexedDb(task.projectId, task.id, entry)
-      onReplySaved(entry.id)
-      onDraftChange('')
-      setSaveState('saved')
-      onRetry()
-    } catch {
-      setSaveState('error')
-    } finally {
-      sending.current = false
-    }
-  }
 
   return (
     <>
@@ -204,7 +173,7 @@ export function InboxConversation({
             aria-label="Reply to task"
             onSubmit={(event) => {
               event.preventDefault()
-              void reply()
+              onReply()
             }}
           >
             <label htmlFor="inbox-reply">Reply</label>
@@ -215,10 +184,7 @@ export function InboxConversation({
               placeholder="Reply… use @Full Name to mention"
               value={draft}
               disabled={saveState === 'saving'}
-              onChange={(event) => {
-                onDraftChange(event.target.value)
-                setSaveState('idle')
-              }}
+              onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={(event) => {
                 if (
                   (event.ctrlKey || event.metaKey) &&
@@ -226,7 +192,7 @@ export function InboxConversation({
                   !event.nativeEvent.isComposing
                 ) {
                   event.preventDefault()
-                  void reply()
+                  onReply()
                 }
               }}
             />

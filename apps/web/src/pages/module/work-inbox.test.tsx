@@ -214,6 +214,47 @@ describe('Inbox triage and conversation', () => {
       await Promise.resolve()
     })
   })
+  it('keeps an in-flight reply attached to its task across conversation switches', async () => {
+    let complete!: (entries: TaskActivityEntry[]) => void
+    mocks.append.mockImplementationOnce(
+      () =>
+        new Promise<TaskActivityEntry[]>((resolve) => {
+          complete = resolve
+        }),
+    )
+    render(<WorkInbox data={data} userId="member-2" />)
+    await openMention()
+    fireEvent.change(screen.getByLabelText('Reply'), {
+      target: { value: 'Pending board reply' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Reply$/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Assignments/ }))
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Assigned to you Build accessible task cards/,
+      }),
+    )
+    expect(screen.getByLabelText('Reply')).toBeEnabled()
+    expect(screen.getByLabelText('Reply')).toHaveValue('')
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Assigned to you Create board interaction model/,
+      }),
+    )
+    expect(screen.getByLabelText('Reply')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    fireEvent.keyDown(screen.getByLabelText('Reply'), {
+      key: 'Enter',
+      ctrlKey: true,
+    })
+    expect(mocks.append).toHaveBeenCalledOnce()
+    await act(async () => {
+      complete(entries)
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Reply saved locally.')).toBeVisible()
+    expect(screen.getByLabelText('Reply')).toHaveValue('')
+  })
   it('marks every category read even when search is active and handles cross-tab read changes', async () => {
     render(<WorkInbox data={data} userId="member-2" />)
     await screen.findByRole('tab', { name: 'All 4' })

@@ -36,6 +36,48 @@ async function createDocument(page: Page) {
   await expect(page.getByText('Reference registered locally.')).toBeVisible()
 }
 
+test('shows the next operational step when a production stage is empty', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/modules/work/projects')
+  await page.getByRole('button', { name: 'New project', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Create project' })
+  await form
+    .getByRole('textbox', { name: 'Project name' })
+    .fill('Empty production project')
+  await form.getByRole('textbox', { name: 'Project key' }).fill('EMPTY')
+  await form.getByRole('button', { name: 'Create project' }).click()
+  const projectHref = await page
+    .getByRole('article', { name: 'Empty production project', exact: true })
+    .getByRole('link', { name: 'Open project', exact: true })
+    .getAttribute('href')
+  const projectId = projectHref?.split('/').at(-1)
+  expect(projectId).toBeTruthy()
+  const query = `?project=${projectId}`
+  await page.goto(`/modules/production/delivery${query}`)
+  await expect(page.getByText('No packages in delivery')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search packages' }).fill('missing')
+  await expect(page.getByText('No packages in delivery')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Clear package filters' }),
+  ).toHaveCount(0)
+  const action = page.getByRole('link', { name: 'Open quality control' })
+  const box = await action.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+  await action.click()
+  await expect(page).toHaveURL(`/modules/production/quality${query}`)
+  await expect(page.getByText('No packages in quality control')).toBeVisible()
+  await page.getByRole('link', { name: 'Open processing' }).click()
+  await expect(page).toHaveURL(`/modules/production/processing${query}`)
+  await expect(page.getByText('No packages in processing')).toBeVisible()
+  await page.getByRole('link', { name: 'Open production queue' }).click()
+  await expect(page).toHaveURL(`/modules/production/queue${query}`)
+  await expect(page.getByText('No work packages yet')).toBeVisible()
+})
+
 test('creates, edits, queues, filters and removes packages without deleting Work or Document sources', async ({
   page,
 }) => {
@@ -94,6 +136,15 @@ test('creates, edits, queues, filters and removes packages without deleting Work
   await page
     .getByRole('searchbox', { name: 'Search packages', exact: true })
     .fill('FOR-18')
+  const search = page.getByRole('searchbox', { name: 'Search packages' })
+  await search.fill('does not match any package')
+  await expect(page.getByText('No matching work packages')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear package filters' }).click()
+  await expect(search).toBeEmpty()
+  await expect(search).toBeFocused()
+  await expect(
+    page.getByRole('combobox', { name: 'Owner filter' }),
+  ).toHaveValue('all')
   await expect(table.getByText('Queued', { exact: true })).toBeVisible()
   await expect(table.getByText('urgent', { exact: true })).toBeVisible()
   await expect(table.getByText('2026-11-15')).toBeVisible()
@@ -120,7 +171,10 @@ test('creates, edits, queues, filters and removes packages without deleting Work
   await editor
     .getByRole('button', { name: 'Confirm remove package', exact: true })
     .click()
-  await expect(table.getByText('No matching work packages')).toBeVisible()
+  await expect(page.getByText('No work packages yet')).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Go to job intake' }),
+  ).toHaveAttribute('href', '/modules/production/intake')
   await page.goto('/modules/documents/library')
   await expect(
     page.getByRole('button', { name: 'Source brief.pdf', exact: true }),

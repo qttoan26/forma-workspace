@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react'
+import { appendTaskActivityToIndexedDb } from '@/entities/task/lib/task-indexed-db'
+import type { Task } from '@/entities/task/model/task'
+import { createTaskActivityEntry } from '@/entities/task/model/task-activity'
 import type { ProjectBoardData } from '@/pages/project-board/project-board-data-parser'
 import { ScrollRegion } from '@/shared/ui/scroll-region/scroll-region'
 import {
@@ -14,7 +17,10 @@ import {
 } from './work-inbox-model'
 import { useInboxActivity } from './use-inbox-activity'
 import { useInboxReadState } from './use-inbox-read-state'
-import { InboxConversation } from './work-inbox-conversation'
+import {
+  InboxConversation,
+  type ReplySaveState,
+} from './work-inbox-conversation'
 import './work-inbox.css'
 
 export function WorkInbox({
@@ -35,6 +41,10 @@ export function WorkInbox({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [limit, setLimit] = useState(50)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [replyStates, setReplyStates] = useState<
+    Record<string, ReplySaveState>
+  >({})
+  const sendingTasks = useRef(new Set<string>())
   const selectedTrigger = useRef<HTMLButtonElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const items = buildInboxItems(data, activity.entries, userId)
@@ -66,6 +76,45 @@ export function WorkInbox({
   function changeCategory(value: InboxCategory) {
     setCategory(value)
     setLimit(50)
+  }
+
+  function setReplyState(taskId: string, state: ReplySaveState) {
+    setReplyStates((current) => ({ ...current, [taskId]: state }))
+  }
+
+  async function replyToTask(task: Task) {
+    const body = drafts[task.id]?.trim()
+    if (
+      !body ||
+      body.length > 4000 ||
+      sendingTasks.current.has(task.id) ||
+      activity.status !== 'ready'
+    ) {
+      return
+    }
+
+    // The same task can be reopened while a previous conversation is saving.
+    sendingTasks.current.add(task.id)
+    setReplyState(task.id, 'saving')
+    try {
+      const entry = createTaskActivityEntry({
+        projectId: task.projectId,
+        taskId: task.id,
+        kind: 'comment',
+        body,
+        authorLabel: 'You',
+        ...(userId ? { authorId: userId } : {}),
+      })
+      await appendTaskActivityToIndexedDb(task.projectId, task.id, entry)
+      readState.mark([`activity:${entry.id}`], true)
+      setDrafts((current) => ({ ...current, [task.id]: '' }))
+      setReplyState(task.id, 'saved')
+      activity.retry()
+    } catch {
+      setReplyState(task.id, 'error')
+    } finally {
+      sendingTasks.current.delete(task.id)
+    }
   }
 
   return (
@@ -318,10 +367,12 @@ export function WorkInbox({
             status={activity.status}
             onRetry={activity.retry}
             draft={drafts[selectedTask.id] ?? ''}
-            onDraftChange={(value) =>
+            onDraftChange={(value) => {
               setDrafts((current) => ({ ...current, [selectedTask.id]: value }))
-            }
-            onReplySaved={(id) => readState.mark([`activity:${id}`], true)}
+              setReplyState(selectedTask.id, 'idle')
+            }}
+            saveState={replyStates[selectedTask.id] ?? 'idle'}
+            onReply={() => void replyToTask(selectedTask)}
             onBack={() => {
               setSelectedId(null)
               requestAnimationFrame(() => {

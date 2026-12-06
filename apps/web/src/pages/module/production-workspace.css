@@ -325,9 +325,21 @@
   background: var(--forma-color-accent-subtle);
   color: var(--forma-color-accent-text);
 }
-.production-table .production-empty {
-  padding: 2.5rem 1rem;
+.production-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
   text-align: center;
+}
+
+.production-empty h3,
+.production-empty p {
+  margin: 0;
+}
+
+.production-empty a {
+  color: var(--forma-color-accent-text);
 }
 .production-pagination {
   padding: 0.9rem 1rem;
