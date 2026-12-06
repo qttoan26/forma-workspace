@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 
+import { subscribeProjectCatalog } from '@/entities/project/lib/project-catalog'
+import {
+  project as sampleProject,
+  workspace,
+} from '@/pages/project-board/project-board-data'
 import { subscribeProjectTasks } from '@/entities/task/lib/task-broadcast'
 import { isDemoMode, loadAuthSession } from '@/shared/auth/auth-session'
 import { currentDemoMember } from '@/shared/demo/demo-members'
@@ -37,14 +42,26 @@ export function useWorkData(projectId = 'project-1', accountId?: string) {
     const unsubscribe = subscribeProjectTasks(projectId, () => {
       void load()
     })
+    const catalogAccount =
+      accountId ?? (isDemoMode() ? currentDemoMember.id : undefined)
+    const unsubscribeCatalog =
+      catalogAccount && projectId !== sampleProject.id
+        ? subscribeProjectCatalog(
+            { accountId: catalogAccount, workspaceId: workspace.id },
+            () => {
+              void load()
+            },
+          )
+        : undefined
     const onFocus = () => {
       void load()
     }
-    window.addEventListener('focus', onFocus)
+    if (!unsubscribeCatalog) window.addEventListener('focus', onFocus)
     return () => {
       active = false
       unsubscribe()
-      window.removeEventListener('focus', onFocus)
+      unsubscribeCatalog?.()
+      if (!unsubscribeCatalog) window.removeEventListener('focus', onFocus)
     }
   }, [attempt, projectId, accountId])
 

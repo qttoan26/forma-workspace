@@ -195,9 +195,34 @@ try {
       projectLink,
     )
 
+    const localId = projectLink.split('/').at(-1)
+    assert.equal(
+      (
+        await page.goto(home + 'modules/work/members?project=' + localId)
+      ).status(),
+      404,
+    )
+    await page
+      .getByRole('textbox', { name: 'Member name' })
+      .fill('Local operator')
+    await page
+      .getByRole('textbox', { name: 'Member role' })
+      .fill('Package owner')
+    await page.getByRole('button', { name: 'Add local member' }).click()
+    const team = page.getByRole('region', { name: 'Project team' })
+    await team.getByText('Local operator', { exact: true }).waitFor()
+    assert.equal((await page.reload()).status(), 404)
+    await team.getByText('Local operator', { exact: true }).waitFor()
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    )
+
     assert.deepEqual(failures, [])
     console.log(
-      'Pages static fallback passed on mobile: dashboard, task deep link and reload, project not found, Vendors, Admin access, Automation draft preview, and local project editing.',
+      'Pages static fallback passed on mobile: dashboard, task deep link and reload, project not found, Vendors, Admin access, Automation draft preview, local project editing, and project members.',
     )
   } finally {
     await browser.close()
