@@ -142,6 +142,9 @@ jobs:
       - name: Verify MongoDB delivery relationship authorization and revisions
         run: docker exec -i -w /app/apps/api forma-api node < apps/api/scripts/verify-delivery-relationships.cjs
 
+      - name: Verify MongoDB Production delivery transitions and sharing
+        run: docker exec -i -w /app/apps/api forma-api node < apps/api/scripts/verify-production-delivery.cjs
+
       - name: Verify readiness fails when MongoDB is unavailable
         run: |
           docker stop forma-mongo

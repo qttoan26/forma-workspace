@@ -78,6 +78,41 @@ services must resolve this relationship again and match its scope, organization
 and revision to the share. A reassignment, revocation or reactivation must not
 make an old publication valid. Customer and vendor bindings remain independent.
 
+### Production packages and share operations
+
+The internal API uses `/api/production/workspaces/:workspaceId/projects/:projectId/packages/:packageId`
+as its package URL. A deployment operator provisions active entries in
+`production_package_operators` with
+`_id: JSON.stringify([workspaceId, projectId, actorAccountId])`. Share changes
+also require an active entry in `production_share_operators` with
+`_id: JSON.stringify([workspaceId, projectId, audience, actorAccountId])`.
+The operator identity comes from the authenticated subject. Unauthorized access
+returns HTTP 404. These endpoints return `Cache-Control: private, no-store`.
+
+| Endpoint                | Request                                                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET` package URL       | Reads the internal package snapshot and current share records.                                                                                                                                                                                   |
+| `PUT` package URL       | Creates a server-owned draft at revision 1 with `{ title }`. A repeated ID returns HTTP 409; the client can recover the record with GET.                                                                                                         |
+| `PUT /transition`       | Accepts `{ status, expectedRevision, note? }`. Readiness requires `releaseConfirmed: true`; recording handoff requires `recipient`. Quality handoffs and decisions, changes after approval, and changes after readiness require a workflow note. |
+| `PUT /shares/:audience` | Publishes with `{ action: "publish", expectedRevision, relationshipId, expectedRelationshipRevision, externalLabel }` or revokes with `{ action: "revoke", expectedRevision, shareId }`.                                                         |
+
+Publication resolves the active relationship's organization on the server and
+creates an opaque share ID. Each package has independent customer and vendor
+share slots. Revoke an existing share before publishing another to the same
+audience. A transition clears both slots atomically so a withdrawn readiness
+publication or a readiness publication superseded by handoff can never reappear.
+A new readiness or handoff milestone needs a new publication. The timestamp
+keeps the original milestone time.
+
+The package revision protects workflow changes and share operations against
+concurrent writes. MongoDB stores each successful change and its actor,
+timestamp and revision together with the resulting package state. Package
+scope and event history stay internal. The browser-local Production workflow
+continues to use its existing persistence; the server creates its own records
+starting at draft. The external API must match an active share's organization
+and relationship revision against the current binding at read time, including
+when relationship reassignment and publication happen concurrently.
+
 ### Acceptance cases
 
 - A permitted customer sees only publications for its linked requests. A permitted vendor sees only publications for its linked assignments. Verify isolation with unrelated organizations in the same workspace and with another workspace.

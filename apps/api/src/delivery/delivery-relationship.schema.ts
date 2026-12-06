@@ -1,28 +1,34 @@
 import { z } from 'zod'
 
-const identifier = z
+export const deliveryIdentifier = z
   .string()
   .min(1)
   .max(256)
   .refine((value) => value.trim().length > 0)
 
-export const deliveryRelationshipScope = z.object({
-  workspaceId: identifier,
-  projectId: identifier,
-  audience: z.enum(['customer', 'vendor']),
+export const deliveryAudience = z.enum(['customer', 'vendor'])
+export const deliveryExpectedRevision = z
+  .int()
+  .nonnegative()
+  .max(Number.MAX_SAFE_INTEGER - 1)
+
+export const deliveryProjectScope = z.object({
+  workspaceId: deliveryIdentifier,
+  projectId: deliveryIdentifier,
+})
+
+export const deliveryRelationshipScope = deliveryProjectScope.extend({
+  audience: deliveryAudience,
 })
 
 export const deliveryRelationshipParams = deliveryRelationshipScope.extend({
-  relationshipId: identifier,
+  relationshipId: deliveryIdentifier,
 })
 
 export const deliveryRelationshipChange = z.strictObject({
-  organizationId: identifier,
+  organizationId: deliveryIdentifier,
   active: z.boolean(),
-  expectedRevision: z
-    .int()
-    .nonnegative()
-    .max(Number.MAX_SAFE_INTEGER - 1),
+  expectedRevision: deliveryExpectedRevision,
 })
 
 export type DeliveryRelationshipScope = z.infer<
